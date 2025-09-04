@@ -23,6 +23,15 @@ Inicia el servidor de desarrollo con Vite:
 
 ## Cambios Recientes (2025-09-04)
 
+- Se implementa el componente MetricsCard para mostrar estadísticas de GitHub
+- Se actualizan las dependencias del proyecto
+- Se realizan mejoras en el componente SearchInput
+- Cancelación con AbortController bien testeada
+- Test de search-input o metrics-card
+- Evento search correcto
+- MetricsCard con estados loading/error/empty
+- UX (accesible, responsive)
+
 ### Limpieza de código
 
 - Eliminó todos los comentarios en línea del código para mejorar la legibilidad
