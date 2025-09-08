@@ -1,5 +1,7 @@
 import './app-card';
 import './user-info';
+import './metrics-card';
+
 import type { User } from '../types/types';
 
 export class UserCard extends HTMLElement {
@@ -23,6 +25,11 @@ export class UserCard extends HTMLElement {
 
     this.shadowRoot.innerHTML = `
       <style>
+        .content-stack {
+          display: flex;
+          flex-direction: column;
+          gap: .5rem;
+        }
         .go-button {
           background: var(--color-accent-dark);
           color: var(--color-white);
@@ -38,7 +45,9 @@ export class UserCard extends HTMLElement {
         }
       </style>
       <app-card title="Información de usuario">
-        <user-info slot="content"></user-info>
+        <div slot="content" class="content-stack">
+          <user-info></user-info>
+        </div>
         <button slot="action" class="go-button">Ir al perfil</button>
       </app-card>
     `;
@@ -47,6 +56,7 @@ export class UserCard extends HTMLElement {
     if (userInfo) {
       userInfo.data = this.user;
     }
+
 
     const button = this.shadowRoot!.querySelector('.go-button');
     if (button) {
