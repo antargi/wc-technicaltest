@@ -1,13 +1,19 @@
-import type { GithubUserApi, User } from '../types/types';
+import type { GithubUserAPI, User } from "../types/types";
+
 
 export class UserAdapter {
-  static convert(user: GithubUserApi): User {
-    return {
-      avatarUrl: user.avatar_url,
+  static convert(user: GithubUserAPI): User {
+    console.log('UserAdapter - convirtiendo datos:', user);
+    
+    const convertedUser = {
+      avatarUrl: user.avatarUrl,
       bio: user.bio,
       name: user.name,
-      publicRepos: user.public_repos,
-      htmlUrl: user.html_url,
+      publicRepos: user.publicRepos,
+      htmlUrl: user.profileUrl,
     };
+    
+    console.log('UserAdapter - datos convertidos:', convertedUser);
+    return convertedUser;
   }
 }
