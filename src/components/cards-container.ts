@@ -18,9 +18,15 @@ export class CardsContainer extends HTMLElement {
         }
 
         ::slotted(user-card),
-        ::slotted(app-card) {
-          max-width: 20rem;
+        ::slotted(app-card),
+        ::slotted(metrics-card) {
+          max-width: 24rem;
           margin: 0 auto;
+        }
+
+        /* Asegurar que metrics-card ocupe el ancho completo en grid */
+        ::slotted(metrics-card) {
+          max-width: none;
         }
       </style>
       <div class="container">
