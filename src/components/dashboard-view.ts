@@ -2,14 +2,16 @@ import './cards-container';
 import './user-card';
 import './error-card';
 import './loading-spinner';
+import './metrics-card';
 import { SearchInput } from './search-input';
-import { UserAdapter } from '../adapters/userAdapter';
 import type { ErrorCard } from './error-card';
 import type { UserCard } from './user-card';
+import type { MetricsCard } from './metrics-card';
 
 export class DashboardView extends HTMLElement {
   private state: 'idle' | 'loading' | 'error' | 'success' = 'idle';
   private payload: any = null;
+  private metricsPayload: any = null;
 
   constructor() {
     super();
@@ -43,7 +45,7 @@ export class DashboardView extends HTMLElement {
 
   updateUI() {
     const container = this.shadowRoot!.querySelector('#cardsContainer')!;
-    container.innerHTML = '';    
+    container.innerHTML = '';
     if (this.state === 'loading') {
       container.innerHTML = `<loading-spinner></loading-spinner>`;
     }
@@ -57,6 +59,13 @@ export class DashboardView extends HTMLElement {
       userCard.data = this.payload;
       console.log('userCard', this.payload, userCard);
       container.appendChild(userCard);
+
+      // Add metrics card if metrics data is available
+      if (this.metricsPayload) {
+        const metricsCard = document.createElement('metrics-card') as MetricsCard;
+        metricsCard.data = this.metricsPayload;
+        container.appendChild(metricsCard);
+      }
     }
   }
 
@@ -77,10 +86,16 @@ export class DashboardView extends HTMLElement {
         this.updateUI();
       }
     });
-    this.addEventListener('user-info', (event: Event) => {
+    finder.addEventListener('user-info', (event: Event) => {
       if (event instanceof CustomEvent) {
         this.state = 'success';
-        this.payload = UserAdapter.convert(event.detail);
+        this.payload = event.detail;
+        this.updateUI();
+      }
+    });
+    finder.addEventListener('metrics-info', (event: Event) => {
+      if (event instanceof CustomEvent) {
+        this.metricsPayload = event.detail;
         this.updateUI();
       }
     });
