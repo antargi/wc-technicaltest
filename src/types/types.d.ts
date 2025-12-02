@@ -1,15 +1,19 @@
-export interface GithubUserApi {
-  avatar_url: string;
-  bio: string | null;
+export interface User {
+  username: string;
   name: string | null;
-  public_repos: number;
-  html_url: string;
+  avatarUrl: string | null;
+  bio: string | null;
+  publicRepos: string;
+  followers: string;
+  profileUrl: string;
+  email: string;
 }
 
-export interface User {
-  avatarUrl: string;
-  bio: string | null;
-  name: string | null;
-  publicRepos: number;
-  htmlUrl: string;
+export interface UserMetrics {
+  username: string;
+  metrics: {
+    totalStars: number;
+    lastPushDaysAgo: string;
+    followersToReposRatio: number;
+  };
 }

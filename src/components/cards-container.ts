@@ -10,17 +10,22 @@ export class CardsContainer extends HTMLElement {
       <style>
         .container {
           display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+          grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
           gap: 1.5rem;
           padding: 1.5rem;
           width: 100%;
+          max-width: 80rem;
           box-sizing: border-box;
         }
 
-        ::slotted(user-card),
-        ::slotted(app-card) {
-          max-width: 20rem;
-          margin: 0 auto;
+        @media (min-width: 768px) {
+          .container {
+            grid-template-columns: repeat(2, 1fr);
+          }
+        }
+
+        ::slotted(*) {
+          width: 100%;
         }
       </style>
       <div class="container">
