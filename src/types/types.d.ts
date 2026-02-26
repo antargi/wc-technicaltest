@@ -1,15 +1,21 @@
+// Response from Backend BFF /profiles/:username
 export interface GithubUserApi {
-  avatar_url: string;
-  bio: string | null;
-  name: string | null;
-  public_repos: number;
-  html_url: string;
+  username: string;
+  fullName: string;
+  avatar: string;
+  bio: string;
+  publicRepos: number;
+  followers: number;
+  profileUrl: string;
 }
 
+// Internal User model
 export interface User {
+  username: string;
+  name: string;
   avatarUrl: string;
-  bio: string | null;
-  name: string | null;
+  bio: string;
   publicRepos: number;
+  followers: number;
   htmlUrl: string;
 }

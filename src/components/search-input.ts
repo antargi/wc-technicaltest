@@ -1,3 +1,5 @@
+const BFF_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+
 export class SearchInput extends HTMLElement {
   private input!: HTMLInputElement;
   private timer?: ReturnType<typeof setTimeout>;
@@ -44,36 +46,63 @@ export class SearchInput extends HTMLElement {
     });
   }
 
+
   fetchUser(userId: string) {
     this.controller?.abort();
     this.controller = new AbortController();
+
+    const signal = this.controller.signal;
+
     this.dispatchEvent(
       new CustomEvent('loading', { composed: true, detail: true, bubbles: true })
     );
-    fetch(`https://api.github.com/users/${userId}`, { signal: this.controller.signal })
-      .then((res) => {
-        if (!res.ok) throw new Error('Usuario no encontrado');
-        return res.json();
-      })
-      .then((detail) => {
-        this.dispatchEvent(
-          new CustomEvent('user-info', { detail, bubbles: true, composed: true })
-        );
-      })
-      .catch((err: Error) => {
-        if (err.name === 'AbortError') return;
-        this.dispatchEvent(
-          new CustomEvent('error', { detail: err.message, bubbles: true })
-        );
+
+    const profileFetch = fetch(`${BFF_BASE_URL}/profiles/${userId}`, { signal })
+      .then(res => res.ok ? res.json() : res.json().then(body => Promise.reject(body)));
+
+    Promise.allSettled([profileFetch])
+      .then(([profileResult]) => {
+        if (signal.aborted) return;
+
+        // ✅ Perfil OK
+        if (profileResult.status === 'fulfilled') {
+          this.dispatchEvent(new CustomEvent('user-info', {
+            detail: profileResult.value,
+            bubbles: true,
+            composed: true,
+          }));
+        } else {
+          this.dispatchEvent(new CustomEvent('user-error', {
+            detail: this.translateError(profileResult.reason),
+            bubbles: true,
+            composed: true,
+          }));
+        }
       })
       .finally(() => {
-        if (!this.controller?.signal.aborted) {
+        if (!signal.aborted) {
           this.dispatchEvent(
-            new CustomEvent('loading', { detail: false, bubbles: true })
+            new CustomEvent('loading', { detail: false, bubbles: true, composed: true })
           );
         }
       });
   }
+
+  private translateError(body: { statusCode?: number; code?: string; message?: string | string[] }): string {
+    const msg = Array.isArray(body.message) ? body.message.join(', ') : body.message;
+
+    const map: Record<string, string> = {
+      USER_NOT_FOUND: 'El usuario no fue encontrado.',
+      RATE_LIMIT_EXCEEDED: 'Límite de solicitudes superado. Intenta más tarde.',
+      SERVICE_UNAVAILABLE: 'El servicio no está disponible. Intenta más tarde.',
+    };
+
+    if (body.code && map[body.code]) return map[body.code];
+    if (body.statusCode === 400) return 'Nombre de usuario inválido.';
+
+    return msg ?? 'Error desconocido.';
+  }
+
 
 }
 

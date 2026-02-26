@@ -1,8 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
+
+
 // Mock fetch globally
 const mockFetch = vi.fn();
-global.fetch = mockFetch;
+window.fetch = mockFetch;
 
 // Import SearchInput after mocks
 import { SearchInput } from '../components/search-input';
