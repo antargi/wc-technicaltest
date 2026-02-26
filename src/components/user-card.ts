@@ -32,6 +32,7 @@ export class UserCard extends HTMLElement {
           cursor: pointer;
           font-weight: 500;
           transition: background 0.2s ease;
+          width: 100%;
         }
         .go-button:hover {
           background: var(--color-accent);

@@ -19,6 +19,7 @@ export class LoadingSpinner extends HTMLElement {
             justify-content: center;
             align-items: center;
             gap: .5rem;
+            color: var(--color-white); 
           }
           .spinner {
             border: .25rem solid rgba(0, 0, 0, 0.1);
