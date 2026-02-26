@@ -13,6 +13,11 @@ export class SearchInput extends HTMLElement {
     this.addEvents();
   }
 
+  disconnectedCallback() {
+    clearTimeout(this.timer);
+    this.controller?.abort();
+  }
+
   render() {
     this.shadowRoot!.innerHTML = `
       <style>
@@ -29,7 +34,7 @@ export class SearchInput extends HTMLElement {
   }
 
   addEvents() {
-    this.input.addEventListener('input', (event: Event) => {
+    this.input.addEventListener('input', () => {
       clearTimeout(this.timer);
       this.timer = setTimeout(() => {
         const userId = this.input.value.trim();
@@ -43,7 +48,7 @@ export class SearchInput extends HTMLElement {
     this.controller?.abort();
     this.controller = new AbortController();
     this.dispatchEvent(
-      new CustomEvent('loading', { detail: true, bubbles: true })
+      new CustomEvent('loading', { composed: true, detail: true, bubbles: true })
     );
     fetch(`https://api.github.com/users/${userId}`, { signal: this.controller.signal })
       .then((res) => {
@@ -52,7 +57,7 @@ export class SearchInput extends HTMLElement {
       })
       .then((detail) => {
         this.dispatchEvent(
-          new CustomEvent('user-info', { detail, bubbles: true })
+          new CustomEvent('user-info', { detail, bubbles: true, composed: true })
         );
       })
       .catch((err: Error) => {
@@ -62,9 +67,11 @@ export class SearchInput extends HTMLElement {
         );
       })
       .finally(() => {
-        this.dispatchEvent(
-          new CustomEvent('loading', { detail: false, bubbles: true })
-        );
+        if (!this.controller?.signal.aborted) {
+          this.dispatchEvent(
+            new CustomEvent('loading', { detail: false, bubbles: true })
+          );
+        }
       });
   }
 
