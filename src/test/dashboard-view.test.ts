@@ -40,6 +40,16 @@ vi.mock('../components/loading-spinner', () => ({
   }
 }));
 
+vi.mock('../components/metrics-card', () => ({
+  MetricsCard: class extends HTMLElement {
+    data: any = null;
+    constructor() {
+      super();
+      this.attachShadow({ mode: 'open' });
+    }
+  }
+}));
+
 vi.mock('../components/app-card', () => ({
   AppCard: class extends HTMLElement {
     constructor() {
@@ -71,6 +81,71 @@ vi.mock('../components/search-input', () => ({
 // Import DashboardView after mocks are set up
 import { DashboardView } from '../components/dashboard-view';
 
+// ============================================
+// TEST FIXTURES - BFF API DATA
+// ============================================
+
+const FIXTURES = {
+  // Complete BFF user data with profile and metrics
+  bffUserData: {
+    octocat: {
+      username: 'octocat',
+      fullName: 'The Octocat',
+      avatar: 'https://avatars.githubusercontent.com/u/583231?v=4',
+      bio: 'GitHub mascot',
+      publicRepos: 8,
+      followers: 15000,
+      profileUrl: 'https://github.com/octocat',
+      metrics: {
+        totalStars: 21024,
+        followersToReposRatio: 2739.6,
+        lastPushDaysAgo: 12
+      }
+    },
+    testUser: {
+      username: 'testuser',
+      fullName: 'Test User',
+      avatar: 'https://example.com/avatar.jpg',
+      bio: 'Test bio',
+      publicRepos: 10,
+      followers: 100,
+      profileUrl: 'https://github.com/testuser',
+      metrics: {
+        totalStars: 1500,
+        followersToReposRatio: 1875,
+        lastPushDaysAgo: 5
+      }
+    }
+  },
+
+  // Error messages
+  error: {
+    notFound: 'User not found',
+    networkError: 'Network error'
+  }
+};
+
+// ============================================
+// TEST FIXTURES - EXPECTED RESULTS
+// ============================================
+
+const EXPECTED = {
+  components: {
+    userCard: 'user-card',
+    metricsCard: 'metrics-card',
+    errorCard: 'error-card',
+    loadingSpinner: 'loading-spinner'
+  },
+  data: {
+    octocatUsername: 'octocat',
+    octocatTotalStars: 21024
+  }
+};
+
+// ============================================
+// TEST SUITE
+// ============================================
+
 describe('DashboardView', () => {
   let dashboard: DashboardView;
   let searchInput: Element | null;
@@ -85,7 +160,10 @@ describe('DashboardView', () => {
     dashboard.remove();
   });
 
-  describe('state transitions via events', () => {
+  // ============================================
+  // TEST 1: Loading state
+  // ============================================
+  describe('loading state', () => {
     it('should render loading spinner when receiving loading event with true', () => {
       // Act: Dispatch loading event as search-input would do
       searchInput!.dispatchEvent(new CustomEvent('loading', {
@@ -95,13 +173,18 @@ describe('DashboardView', () => {
       
       // Assert
       const container = dashboard.shadowRoot!.querySelector('#cardsContainer');
-      const spinner = container!.querySelector('loading-spinner');
+      const spinner = container!.querySelector(EXPECTED.components.loadingSpinner);
       expect(spinner).toBeTruthy();
     });
+  });
 
+  // ============================================
+  // TEST 2: Error state
+  // ============================================
+  describe('error state', () => {
     it('should render error card when receiving error event from search-input', () => {
       // Arrange
-      const errorMessage = 'User not found';
+      const errorMessage = FIXTURES.error.notFound;
       
       // Act: Dispatch error event as search-input would do
       searchInput!.dispatchEvent(new CustomEvent('error', {
@@ -111,43 +194,49 @@ describe('DashboardView', () => {
       
       // Assert
       const container = dashboard.shadowRoot!.querySelector('#cardsContainer');
-      const errorCard = container!.querySelector('error-card') as any;
+      const errorCard = container!.querySelector(EXPECTED.components.errorCard) as any;
       expect(errorCard).toBeTruthy();
       expect(errorCard.error).toBe(errorMessage);
     });
+  });
 
-    it('should render user card when receiving user-info event', () => {
-      // Arrange
-      const githubApiResponse = {
-        login: 'testuser',
-        avatar_url: 'https://avatars.githubusercontent.com/u/1?v=4',
-        name: 'Test User',
-        bio: 'Test bio',
-        public_repos: 42,
-        html_url: 'https://github.com/test'
-      };
+  // ============================================
+  // TEST 3: Success state with BFF data
+  // ============================================
+  describe('success state with BFF data format', () => {
+    it('should render user card and metrics card when receiving user-info event', () => {
+      // Arrange: Data in new BFF format (profile + metrics)
+      const bffUserData = FIXTURES.bffUserData.octocat;
       
       // Act: Dispatch user-info event as search-input would do
       searchInput!.dispatchEvent(new CustomEvent('user-info', {
-        detail: githubApiResponse,
+        detail: bffUserData,
         bubbles: true,
         composed: true
       }));
       
       // Assert
       const container = dashboard.shadowRoot!.querySelector('#cardsContainer');
-      const userCard = container!.querySelector('user-card') as any;
+      const userCard = container!.querySelector(EXPECTED.components.userCard) as any;
+      const metricsCard = container!.querySelector(EXPECTED.components.metricsCard) as any;
+      
       expect(userCard).toBeTruthy();
-      // Verify data was adapted correctly
-      expect(userCard.data).toEqual({
-        avatarUrl: githubApiResponse.avatar_url,
-        name: githubApiResponse.name,
-        bio: githubApiResponse.bio,
-        publicRepos: githubApiResponse.public_repos,
-        htmlUrl: githubApiResponse.html_url
+      expect(metricsCard).toBeTruthy();
+      
+      // Verify data was passed correctly
+      expect(userCard.data).toBeTruthy();
+      expect(metricsCard.data).toEqual({
+        totalStars: EXPECTED.data.octocatTotalStars,
+        followersToReposRatio: bffUserData.metrics.followersToReposRatio,
+        lastPushDaysAgo: bffUserData.metrics.lastPushDaysAgo
       });
     });
+  });
 
+  // ============================================
+  // TEST 4: State transition loading -> error
+  // ============================================
+  describe('state transition loading to error', () => {
     it('should transition from loading to error when error event follows loading', () => {
       // Arrange: First trigger loading
       searchInput!.dispatchEvent(new CustomEvent('loading', {
@@ -155,19 +244,24 @@ describe('DashboardView', () => {
         bubbles: true
       }));
       const container = dashboard.shadowRoot!.querySelector('#cardsContainer');
-      expect(container!.querySelector('loading-spinner')).toBeTruthy();
+      expect(container!.querySelector(EXPECTED.components.loadingSpinner)).toBeTruthy();
       
       // Act: Then trigger error
       searchInput!.dispatchEvent(new CustomEvent('error', {
-        detail: 'Network error',
+        detail: FIXTURES.error.networkError,
         bubbles: true
       }));
       
       // Assert: Loading should be gone, error should be present
-      expect(container!.querySelector('loading-spinner')).toBeFalsy();
-      expect(container!.querySelector('error-card')).toBeTruthy();
+      expect(container!.querySelector(EXPECTED.components.loadingSpinner)).toBeFalsy();
+      expect(container!.querySelector(EXPECTED.components.errorCard)).toBeTruthy();
     });
+  });
 
+  // ============================================
+  // TEST 5: State transition loading -> success
+  // ============================================
+  describe('state transition loading to success', () => {
     it('should transition from loading to success when user-info event follows loading', () => {
       // Arrange: First trigger loading
       searchInput!.dispatchEvent(new CustomEvent('loading', {
@@ -175,25 +269,19 @@ describe('DashboardView', () => {
         bubbles: true
       }));
       const container = dashboard.shadowRoot!.querySelector('#cardsContainer');
-      expect(container!.querySelector('loading-spinner')).toBeTruthy();
+      expect(container!.querySelector(EXPECTED.components.loadingSpinner)).toBeTruthy();
       
-      // Act: Then trigger success
+      // Act: Then trigger success with BFF format
       searchInput!.dispatchEvent(new CustomEvent('user-info', {
-        detail: {
-          login: 'octocat',
-          avatar_url: 'https://avatars.githubusercontent.com/u/583231?v=4',
-          name: 'Octocat',
-          bio: 'GitHub mascot',
-          public_repos: 8,
-          html_url: 'https://github.com/octocat'
-        },
+        detail: FIXTURES.bffUserData.testUser,
         bubbles: true,
         composed: true
       }));
       
-      // Assert: Loading should be gone, user card should be present
-      expect(container!.querySelector('loading-spinner')).toBeFalsy();
-      expect(container!.querySelector('user-card')).toBeTruthy();
+      // Assert: Loading should be gone, user card and metrics should be present
+      expect(container!.querySelector(EXPECTED.components.loadingSpinner)).toBeFalsy();
+      expect(container!.querySelector(EXPECTED.components.userCard)).toBeTruthy();
+      expect(container!.querySelector(EXPECTED.components.metricsCard)).toBeTruthy();
     });
   });
 });

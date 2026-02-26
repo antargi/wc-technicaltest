@@ -1,7 +1,7 @@
-import type { GithubUserApi, User } from '../types/types';
+import type { GithubUserWithMetricsApi, UserWithMetrics } from '../types/types';
 
 export class UserAdapter {
-  static convert(user: GithubUserApi): User {
+  static convert(user: GithubUserWithMetricsApi): UserWithMetrics {
     return {
       avatarUrl: user.avatar,
       bio: user.bio,
@@ -10,6 +10,7 @@ export class UserAdapter {
       htmlUrl: user.profileUrl,
       followers: user.followers,
       username: user.username,
+      metrics: user.metrics
     };
   }
 }

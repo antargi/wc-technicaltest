@@ -2,14 +2,17 @@ import './cards-container';
 import './user-card';
 import './error-card';
 import './loading-spinner';
+import './metrics-card';
 import { SearchInput } from './search-input';
 import { UserAdapter } from '../adapters/userAdapter';
 import type { ErrorCard } from './error-card';
 import type { UserCard } from './user-card';
+import type { MetricsCard } from './metrics-card';
+import type { UserWithMetrics } from '../types/types';
 
 export class DashboardView extends HTMLElement {
   private state: 'idle' | 'loading' | 'error' | 'success' = 'idle';
-  private payload: any = null;
+  private payload: unknown = null;
 
   constructor() {
     super();
@@ -44,53 +47,84 @@ export class DashboardView extends HTMLElement {
   updateUI() {
     const container = this.shadowRoot!.querySelector('#cardsContainer')!;
     container.innerHTML = '';
+
     if (this.state === 'loading') {
       container.innerHTML = `<loading-spinner></loading-spinner>`;
     }
     if (this.state === 'error') {
       const errorCard = document.createElement('error-card') as ErrorCard;
-      errorCard.error = this.payload;
+      errorCard.error = String(this.payload);
       container.appendChild(errorCard);
     }
     if (this.state === 'success') {
+      let payload: UserWithMetrics = this.payload as UserWithMetrics;
+      const container = this.shadowRoot!.querySelector('#cardsContainer');
+      if (!container) return;
+
+      // Create flex wrapper for responsive layout
+      const wrapper = document.createElement('div');
+      wrapper.className = 'cards-wrapper';
+      wrapper.innerHTML = `
+        <style>
+          .cards-wrapper {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            width: 100%;
+          }
+          .cards-wrapper > * {
+            flex: 1;
+          }
+          @media (min-width: 768px) {
+            .cards-wrapper {
+              flex-direction: row;
+              align-items: stretch;
+            }
+          }
+        </style>
+      `;
+
       const userCard = document.createElement('user-card') as UserCard;
-      userCard.data = this.payload;
-      console.log('userCard', this.payload, userCard);
-      container.appendChild(userCard);
+      userCard.data = payload;
+
+      const metricsCard = document.createElement('metrics-card') as MetricsCard;
+      metricsCard.data = {
+        totalStars: payload.metrics.totalStars,
+        followersToReposRatio: payload.metrics.followersToReposRatio,
+        lastPushDaysAgo: payload.metrics.lastPushDaysAgo
+      };
+
+      wrapper.appendChild(userCard);
+      wrapper.appendChild(metricsCard);
+      container.appendChild(wrapper);
     }
   }
 
   addEvents() {
     const finder = this.shadowRoot!.querySelector<SearchInput>('#finder');
     if (!finder) return;
-    
-    // DEBUG: Logs temporales para ver qué eventos llegan
-    this.addEventListener('user-info', (e) => console.log('📥 [DEBUG] user-info recibido:', e));
-    this.addEventListener('error', (e) => console.log('📥 [DEBUG] error recibido:', e));
-    this.addEventListener('loading', (e) => console.log('📥 [DEBUG] loading recibido:', e));
-    
+
     finder.addEventListener('loading', (event: Event) => {
-      console.log('📤 [DEBUG] loading emitido desde search-input:', event);
       if (event instanceof CustomEvent && event.detail === true) {
         this.state = 'loading';
         this.payload = null;
         this.updateUI();
       }
     });
+
     finder.addEventListener('error', (event: Event) => {
-      console.log('📤 [DEBUG] error emitido desde search-input:', event);
       if (event instanceof CustomEvent) {
         this.state = 'error';
         this.payload = event.detail;
         this.updateUI();
       }
     });
-    this.addEventListener('user-info', (event: Event) => {
+
+    finder.addEventListener('user-info', (event: Event) => {
       console.log('📤 [DEBUG] user-info emitido, detail:', (event as CustomEvent).detail);
       if (event instanceof CustomEvent) {
         this.state = 'success';
-        this.payload = UserAdapter.convert(event.detail);
-        console.log('✅ [DEBUG] Estado cambiado a success, payload:', this.payload);
+        this.payload = UserAdapter.convert(event.detail) as UserWithMetrics;
         this.updateUI();
       }
     });

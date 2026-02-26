@@ -7,7 +7,19 @@ export interface GithubUserApi {
   publicRepos: number;
   followers: number;
   profileUrl: string;
+
 }
+
+export interface GithubUserMetricsApi {
+  totalStars: number;
+  followersToReposRatio: number;
+  lastPushDaysAgo: number;
+}
+
+export interface GithubUserWithMetricsApi extends GithubUserApi {
+  metrics: GithubUserMetricsApi;
+}
+
 
 // Internal User model
 export interface User {
@@ -18,4 +30,12 @@ export interface User {
   publicRepos: number;
   followers: number;
   htmlUrl: string;
+}
+
+export interface UserWithMetrics extends User {
+  metrics: {
+    totalStars: number;
+    followersToReposRatio: number;
+    lastPushDaysAgo: number;
+  }
 }

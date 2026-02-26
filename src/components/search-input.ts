@@ -1,5 +1,33 @@
 const BFF_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
+// Tipos para las respuestas del Backend BFF
+interface BffProfileResponse {
+  username: string;
+  fullName: string;
+  avatar: string;
+  bio: string;
+  publicRepos: number;
+  followers: number;
+  profileUrl: string;
+}
+
+interface BffMetricsResponse {
+  username: string;
+  metrics: {
+    totalStars: number;
+    followersToReposRatio: number;
+    lastPushDaysAgo: number;
+  };
+}
+
+interface BffErrorResponse {
+  statusCode: number;
+  message?: string | string[];
+  code?: string;
+  timestamp?: string;
+}
+
+
 export class SearchInput extends HTMLElement {
   private input!: HTMLInputElement;
   private timer?: ReturnType<typeof setTimeout>;
@@ -58,37 +86,47 @@ export class SearchInput extends HTMLElement {
     );
 
     const profileFetch = fetch(`${BFF_BASE_URL}/profiles/${userId}`, { signal })
-      .then(res => res.ok ? res.json() : res.json().then(body => Promise.reject(body)));
+      .then((res): Promise<BffProfileResponse> => 
+        res.ok ? res.json() : res.json().then((body: BffErrorResponse) => Promise.reject(body))
+      );
 
-    Promise.allSettled([profileFetch])
-      .then(([profileResult]) => {
+    const metricsFetch = fetch(`${BFF_BASE_URL}/metrics/${userId}`, { signal })
+      .then((res): Promise<BffMetricsResponse> => 
+        res.ok ? res.json() : res.json().then((body: BffErrorResponse) => Promise.reject(body))
+      );
+
+    Promise.allSettled([profileFetch, metricsFetch])
+      .then(([profileResult, metricsResult]) => {
         if (signal.aborted) return;
 
         // ✅ Perfil OK
-        if (profileResult.status === 'fulfilled') {
+        if (profileResult.status === 'fulfilled' && metricsResult.status === 'fulfilled') {
           this.dispatchEvent(new CustomEvent('user-info', {
-            detail: profileResult.value,
+            detail: { ...profileResult.value, metrics: metricsResult.value.metrics },
             bubbles: true,
-            composed: true,
           }));
-        } else {
-          this.dispatchEvent(new CustomEvent('user-error', {
+        } else if (profileResult.status === 'rejected') {
+          this.dispatchEvent(new CustomEvent('error', {
             detail: this.translateError(profileResult.reason),
             bubbles: true,
-            composed: true,
+          }));
+        } else if (metricsResult.status === 'rejected') {
+          this.dispatchEvent(new CustomEvent('error', {
+            detail: this.translateError(metricsResult.reason),
+            bubbles: true
           }));
         }
       })
       .finally(() => {
         if (!signal.aborted) {
           this.dispatchEvent(
-            new CustomEvent('loading', { detail: false, bubbles: true, composed: true })
+            new CustomEvent('loading', { detail: false, bubbles: true })
           );
         }
       });
   }
 
-  private translateError(body: { statusCode?: number; code?: string; message?: string | string[] }): string {
+  private translateError(body: BffErrorResponse): string {
     const msg = Array.isArray(body.message) ? body.message.join(', ') : body.message;
 
     const map: Record<string, string> = {
