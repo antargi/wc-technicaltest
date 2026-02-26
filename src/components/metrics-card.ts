@@ -83,10 +83,13 @@ const ICONS = {
   STAR: '⭐',
   GLOWING_STAR: '🌟',
   CHART: '📊',
+  SEARCH: '🔍',
+  ERROR: '⚠️',
+  LOADING: '⏳',
 } as const;
 
 // ============================================
-// INTERFACES
+// TYPES
 // ============================================
 
 export interface MetricsData {
@@ -101,20 +104,55 @@ interface StatusDisplay {
   icon: string;
 }
 
+type MetricsCardState = 'empty' | 'loading' | 'error' | 'data';
+
 // ============================================
 // MAIN CLASS
 // ============================================
 
 export class MetricsCard extends HTMLElement {
   private metrics?: MetricsData;
+  private state: MetricsCardState = 'empty';
+  private errorMessage: string = '';
 
   constructor() {
     super();
     this.attachShadow({ mode: 'open' });
   }
 
+  connectedCallback() {
+    this.render();
+  }
+
+  static get observedAttributes() {
+    return ['state'];
+  }
+
+  attributeChangedCallback(name: string, oldValue: string, newValue: string) {
+    if (name === 'state' && oldValue !== newValue) {
+      this.state = newValue as MetricsCardState;
+      this.render();
+    }
+  }
+
   set data(metrics: MetricsData | undefined) {
     this.metrics = metrics;
+    this.state = metrics ? 'data' : 'empty';
+    this.render();
+  }
+
+  set error(message: string) {
+    this.errorMessage = message;
+    this.state = 'error';
+    this.render();
+  }
+
+  getState(): MetricsCardState {
+    return this.state;
+  }
+
+  setState(state: MetricsCardState) {
+    this.state = state;
     this.render();
   }
 
@@ -204,7 +242,7 @@ export class MetricsCard extends HTMLElement {
    */
   private formatRatio(ratio: number): string {
     const DECIMAL_PLACES = 1;
-    if (!isFinite(ratio) || ratio === 0 ) return '0.0';
+    if (!isFinite(ratio) || ratio === 0) return '0.0';
     return ratio.toFixed(DECIMAL_PLACES);
   }
 
@@ -230,20 +268,155 @@ export class MetricsCard extends HTMLElement {
   }
 
   // ============================================
-  // RENDERING
+  // RENDERING METHODS
   // ============================================
 
   render() {
-    if (!this.shadowRoot || !this.metrics) {
-      this.shadowRoot!.innerHTML = '';
+    if (!this.shadowRoot) return;
+
+    switch (this.state) {
+      case 'empty':
+        this.renderEmpty();
+        break;
+      case 'loading':
+        this.renderLoading();
+        break;
+      case 'error':
+        this.renderError();
+        break;
+      case 'data':
+        this.renderData();
+        break;
+      default:
+        this.renderEmpty();
+    }
+  }
+
+  private renderEmpty() {
+    this.shadowRoot!.innerHTML = `
+      <style>
+        ${this.getBaseStyles()}
+        
+        .empty-state {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          padding: 2rem;
+          text-align: center;
+          color: var(--color-light);
+          opacity: 0.7;
+        }
+        
+        .empty-icon {
+          font-size: 3rem;
+          margin-bottom: 1rem;
+        }
+        
+        .empty-text {
+          font-size: 0.95rem;
+        }
+      </style>
+      <app-card title="Métricas del perfil">
+        <div slot="content" class="empty-state" role="status" aria-label="Sin datos de métricas">
+          <div class="empty-icon">${ICONS.SEARCH}</div>
+          <div class="empty-text">Ingresa un usuario para ver sus métricas</div>
+        </div>
+      </app-card>
+    `;
+  }
+
+  private renderLoading() {
+    this.shadowRoot!.innerHTML = `
+      <style>
+        ${this.getBaseStyles()}
+        
+        .loading-state {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          padding: 2rem;
+          text-align: center;
+        }
+        
+        .spinner {
+          width: 2.5rem;
+          height: 2.5rem;
+          border: 0.25rem solid rgba(255, 255, 255, 0.1);
+          border-top-color: var(--color-accent, #3b82f6);
+          border-radius: 50%;
+          animation: spin 1s linear infinite;
+          margin-bottom: 1rem;
+        }
+        
+        @keyframes spin {
+          to { transform: rotate(360deg); }
+        }
+        
+        .loading-text {
+          color: var(--color-light);
+          font-size: 0.95rem;
+        }
+      </style>
+      <app-card title="Métricas del perfil">
+        <div slot="content" class="loading-state" role="status" aria-label="Cargando métricas">
+          <div class="spinner"></div>
+          <div class="loading-text">Cargando métricas...</div>
+        </div>
+      </app-card>
+    `;
+  }
+
+  private renderError() {
+    this.shadowRoot!.innerHTML = `
+      <style>
+        ${this.getBaseStyles()}
+        
+        .error-state {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          padding: 1.5rem;
+          text-align: center;
+        }
+        
+        .error-icon {
+          font-size: 2.5rem;
+          margin-bottom: 0.75rem;
+        }
+        
+        .error-text {
+          color: #ef4444;
+          font-size: 0.9rem;
+          background: rgba(239, 68, 68, 0.1);
+          padding: 0.5rem 1rem;
+          border-radius: 0.5rem;
+        }
+      </style>
+      <app-card title="Métricas del perfil">
+        <div slot="content" class="error-state" role="alert" aria-label="Error al cargar métricas">
+          <div class="error-icon">${ICONS.ERROR}</div>
+          <div class="error-text">${this.errorMessage || 'Error al cargar las métricas'}</div>
+        </div>
+      </app-card>
+    `;
+  }
+
+  private renderData() {
+    if (!this.metrics) {
+      this.renderEmpty();
       return;
     }
 
     const activity = this.getActivityStatus(this.metrics.lastPushDaysAgo);
     const popularity = this.getPopularityStatus(this.metrics.totalStars);
 
-    this.shadowRoot.innerHTML = `
+    this.shadowRoot!.innerHTML = `
       <style>
+        ${this.getBaseStyles()}
+        
         .metrics-container {
           display: flex;
           flex-direction: column;
@@ -317,23 +490,31 @@ export class MetricsCard extends HTMLElement {
       </style>
 
       <app-card title="Métricas del perfil">
-        <div slot="content" class="metrics-container">
+        <div slot="content" class="metrics-container" role="region" aria-label="Métricas del usuario">
           
           <!-- Total Stars -->
-          <div class="metric-item popularity-${this.getPopularityClass(this.metrics.totalStars)}">
-            <div class="metric-icon">${popularity.icon}</div>
+          <div class="metric-item popularity-${this.getPopularityClass(this.metrics.totalStars)}" 
+               role="listitem" 
+               aria-label="Popularidad: ${this.metrics.totalStars} estrellas, estado ${popularity.label}">
+            <div class="metric-icon" aria-hidden="true">${popularity.icon}</div>
             <div class="metric-content">
-              <div class="metric-value">${this.metrics.totalStars?.toLocaleString()}</div>
+              <div class="metric-value" aria-label="${this.metrics.totalStars} estrellas totales">
+                ${this.metrics.totalStars?.toLocaleString()}
+              </div>
               <div class="metric-label">Estrellas totales</div>
             </div>
-            <div class="metric-status" style="background: ${popularity.color}20; color: ${popularity.color}">
+            <div class="metric-status" 
+                 style="background: ${popularity.color}20; color: ${popularity.color}"
+                 aria-label="Nivel de popularidad: ${popularity.label}">
               ${popularity.label}
             </div>
           </div>
 
           <!-- Followers to Repos Ratio -->
-          <div class="metric-item">
-            <div class="metric-icon">${ICONS.CHART}</div>
+          <div class="metric-item" 
+               role="listitem"
+               aria-label="Ratio followers por repositorio: ${this.formatRatio(this.metrics.followersToReposRatio)}">
+            <div class="metric-icon" aria-hidden="true">${ICONS.CHART}</div>
             <div class="metric-content">
               <div class="metric-value">${this.formatRatio(this.metrics.followersToReposRatio)}</div>
               <div class="metric-label">Ratio followers/repos</div>
@@ -341,19 +522,33 @@ export class MetricsCard extends HTMLElement {
           </div>
 
           <!-- Last Push -->
-          <div class="metric-item activity-${this.getActivityClass(this.metrics.lastPushDaysAgo)}">
-            <div class="metric-icon">${activity.icon}</div>
+          <div class="metric-item activity-${this.getActivityClass(this.metrics.lastPushDaysAgo)}"
+               role="listitem"
+               aria-label="Última actividad: ${this.metrics.lastPushDaysAgo === null ? 'Sin cooperaciones' : this.metrics.lastPushDaysAgo + ' días'}, estado ${activity.label}">
+            <div class="metric-icon" aria-hidden="true">${activity.icon}</div>
             <div class="metric-content">
-              <div class="metric-value">${this.metrics.lastPushDaysAgo === null ? 'Sin cooperaciones' : `${this.metrics.lastPushDaysAgo} días`}</div>
+              <div class="metric-value">
+                ${this.metrics.lastPushDaysAgo === null ? 'Sin cooperaciones' : `${this.metrics.lastPushDaysAgo} días`}
+              </div>
               <div class="metric-label">Último push</div>
             </div>
-            <div class="metric-status" style="background: ${activity.color}20; color: ${activity.color}">
+            <div class="metric-status" 
+                 style="background: ${activity.color}20; color: ${activity.color}"
+                 aria-label="Nivel de actividad: ${activity.label}">
               ${activity.label}
             </div>
           </div>
 
         </div>
       </app-card>
+    `;
+  }
+
+  private getBaseStyles(): string {
+    return `
+      :host {
+        display: block;
+      }
     `;
   }
 }

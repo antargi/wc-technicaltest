@@ -125,6 +125,10 @@ export class DashboardView extends HTMLElement {
 
       wrapper.appendChild(userCard);
       wrapper.appendChild(metricsCard);
+      // Focus management: move focus to results for screen readers
+      wrapper.setAttribute('tabindex', '-1');
+      wrapper.id = 'search-results';
+      wrapper.setAttribute('aria-label', `Resultados para ${payload.name}`);
       container.appendChild(wrapper);
     }
   }
