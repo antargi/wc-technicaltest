@@ -32,7 +32,7 @@ export class ErrorCard extends HTMLElement {
 
         .message {
           font-size: 0.95rem;
-          color: #fca5a5;
+          color:  #c62828;
           background: rgba(239, 68, 68, 0.1);
           padding: 0.5rem 1rem;
           border-radius: 0.5rem;

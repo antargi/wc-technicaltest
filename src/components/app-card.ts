@@ -44,6 +44,7 @@ export class AppCard extends HTMLElement {
         .title {
           font-weight: 600;
           font-size: 1.1rem;
+          text-align: center;
           color: var(--text-color, var(--color-accent));
         }
 

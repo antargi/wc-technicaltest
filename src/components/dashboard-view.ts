@@ -27,6 +27,18 @@ export class DashboardView extends HTMLElement {
   render() {
     this.shadowRoot!.innerHTML = `
       <style>
+        :host {
+          display: block;
+          width: 100%;
+        }
+        
+        .dashboard-wrapper {
+          max-width: 900px;
+          margin: 0 auto;
+          width: 100%;
+          box-sizing: border-box;
+        }
+        
         .content {
           display: flex;
           flex-direction: column;
@@ -34,10 +46,27 @@ export class DashboardView extends HTMLElement {
           gap: 1.5rem;
           padding: 1.5rem;
         }
+        
+        @media (max-width: 640px) {
+          .content {
+            padding: 0;
+          }
+          
+          cards-container {
+            width: 100%;
+          }
+        }
+        
+        search-input {
+          width: 100%;
+          max-width: 100%;
+        }
       </style>
-      <div class="content">
-        <search-input id="finder"></search-input>
-        <cards-container id="cardsContainer"></cards-container>
+      <div class="dashboard-wrapper">
+        <div class="content">
+          <search-input id="finder"></search-input>
+          <cards-container id="cardsContainer"></cards-container>
+        </div>
       </div>
     `;
 
@@ -90,7 +119,7 @@ export class DashboardView extends HTMLElement {
       const metricsCard = document.createElement('metrics-card') as MetricsCard;
       metricsCard.data = {
         totalStars: payload.metrics.totalStars,
-        followersToReposRatio: payload.metrics.followersToReposRatio,
+        followersToReposRatio: payload.metrics.followersToReposRatio ?? 0,
         lastPushDaysAgo: payload.metrics.lastPushDaysAgo
       };
 
@@ -121,7 +150,6 @@ export class DashboardView extends HTMLElement {
     });
 
     finder.addEventListener('user-info', (event: Event) => {
-      console.log('📤 [DEBUG] user-info emitido, detail:', (event as CustomEvent).detail);
       if (event instanceof CustomEvent) {
         this.state = 'success';
         this.payload = UserAdapter.convert(event.detail) as UserWithMetrics;

@@ -5,11 +5,11 @@ export class UserAdapter {
     return {
       avatarUrl: user.avatar,
       bio: user.bio,
-      name: user.fullName,
+      fullName: user.fullName,
       publicRepos: user.publicRepos,
       htmlUrl: user.profileUrl,
       followers: user.followers,
-      username: user.username,
+      name: user.username,
       metrics: user.metrics
     };
   }

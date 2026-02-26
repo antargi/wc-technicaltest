@@ -28,12 +28,13 @@ const POPULARITY_THRESHOLDS = {
 // ENUMS AND TYPES
 // ============================================
 
-enum ActivityLevel {
-  HIGH = 'high',
-  MEDIUM = 'medium',
-  SLOW = 'slow',
-  LOW = 'low',
-}
+type ActivityLevel = 'high' | 'medium' | 'slow' | 'low';
+const ActivityLevel = {
+  HIGH: 'high' as ActivityLevel,
+  MEDIUM: 'medium' as ActivityLevel,
+  SLOW: 'slow' as ActivityLevel,
+  LOW: 'low' as ActivityLevel,
+};
 
 type PopularityLevel = 'low' | 'growing' | 'popular' | 'star';
 const PopularityLevel = {
@@ -48,6 +49,7 @@ const ActivityLabel = {
   ACTIVE: 'Activo',
   MODERATE: 'Poco activo',
   INACTIVE: 'Inactivo',
+  NO_COLLABORATIONS: 'Sin cooperaciones',
 } as const;
 
 const PopularityLabel = {
@@ -90,7 +92,7 @@ const ICONS = {
 export interface MetricsData {
   totalStars: number;
   followersToReposRatio: number;
-  lastPushDaysAgo: number;
+  lastPushDaysAgo: number | null;
 }
 
 interface StatusDisplay {
@@ -123,7 +125,14 @@ export class MetricsCard extends HTMLElement {
   /**
    * Determines activity level based on days since last push
    */
-  private getActivityStatus(days: number): StatusDisplay {
+  private getActivityStatus(days: number | null): StatusDisplay {
+    if (days === null) {
+      return {
+        label: ActivityLabel.NO_COLLABORATIONS,
+        color: COLORS.GRAY,
+        icon: ICONS.SLEEP,
+      };
+    }
     if (days <= ACTIVITY_THRESHOLDS.VERY_ACTIVE) {
       return {
         label: ActivityLabel.VERY_ACTIVE,
@@ -195,6 +204,7 @@ export class MetricsCard extends HTMLElement {
    */
   private formatRatio(ratio: number): string {
     const DECIMAL_PLACES = 1;
+    if (!isFinite(ratio) || ratio === 0 ) return '0.0';
     return ratio.toFixed(DECIMAL_PLACES);
   }
 
@@ -211,7 +221,8 @@ export class MetricsCard extends HTMLElement {
   /**
    * Gets CSS class for activity level
    */
-  private getActivityClass(days: number): ActivityLevel {
+  private getActivityClass(days: number | null): ActivityLevel {
+    if (days === null) return ActivityLevel.LOW;
     if (days <= ACTIVITY_THRESHOLDS.VERY_ACTIVE) return ActivityLevel.HIGH;
     if (days <= ACTIVITY_THRESHOLDS.ACTIVE) return ActivityLevel.MEDIUM;
     if (days <= ACTIVITY_THRESHOLDS.MODERATE) return ActivityLevel.SLOW;
@@ -333,7 +344,7 @@ export class MetricsCard extends HTMLElement {
           <div class="metric-item activity-${this.getActivityClass(this.metrics.lastPushDaysAgo)}">
             <div class="metric-icon">${activity.icon}</div>
             <div class="metric-content">
-              <div class="metric-value">${this.metrics.lastPushDaysAgo} días</div>
+              <div class="metric-value">${this.metrics.lastPushDaysAgo === null ? 'Sin cooperaciones' : `${this.metrics.lastPushDaysAgo} días`}</div>
               <div class="metric-label">Último push</div>
             </div>
             <div class="metric-status" style="background: ${activity.color}20; color: ${activity.color}">

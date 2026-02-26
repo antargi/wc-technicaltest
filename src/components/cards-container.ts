@@ -16,6 +16,12 @@ export class CardsContainer extends HTMLElement {
           width: 100%;
           box-sizing: border-box;
         }
+        
+        @media (max-width: 640px) {
+          .container {
+            padding: 0;
+          }
+        }
 
         ::slotted(user-card),
         ::slotted(app-card) {

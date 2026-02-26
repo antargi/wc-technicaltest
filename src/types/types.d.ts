@@ -23,7 +23,7 @@ export interface GithubUserWithMetricsApi extends GithubUserApi {
 
 // Internal User model
 export interface User {
-  username: string;
+  fullName: string;
   name: string;
   avatarUrl: string;
   bio: string;
