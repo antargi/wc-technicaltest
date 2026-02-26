@@ -43,7 +43,7 @@ export class DashboardView extends HTMLElement {
 
   updateUI() {
     const container = this.shadowRoot!.querySelector('#cardsContainer')!;
-    container.innerHTML = '';    
+    container.innerHTML = '';
     if (this.state === 'loading') {
       container.innerHTML = `<loading-spinner></loading-spinner>`;
     }
@@ -63,7 +63,14 @@ export class DashboardView extends HTMLElement {
   addEvents() {
     const finder = this.shadowRoot!.querySelector<SearchInput>('#finder');
     if (!finder) return;
+    
+    // DEBUG: Logs temporales para ver qué eventos llegan
+    this.addEventListener('user-info', (e) => console.log('📥 [DEBUG] user-info recibido:', e));
+    this.addEventListener('error', (e) => console.log('📥 [DEBUG] error recibido:', e));
+    this.addEventListener('loading', (e) => console.log('📥 [DEBUG] loading recibido:', e));
+    
     finder.addEventListener('loading', (event: Event) => {
+      console.log('📤 [DEBUG] loading emitido desde search-input:', event);
       if (event instanceof CustomEvent && event.detail === true) {
         this.state = 'loading';
         this.payload = null;
@@ -71,6 +78,7 @@ export class DashboardView extends HTMLElement {
       }
     });
     finder.addEventListener('error', (event: Event) => {
+      console.log('📤 [DEBUG] error emitido desde search-input:', event);
       if (event instanceof CustomEvent) {
         this.state = 'error';
         this.payload = event.detail;
@@ -78,9 +86,11 @@ export class DashboardView extends HTMLElement {
       }
     });
     this.addEventListener('user-info', (event: Event) => {
+      console.log('📤 [DEBUG] user-info emitido, detail:', (event as CustomEvent).detail);
       if (event instanceof CustomEvent) {
         this.state = 'success';
         this.payload = UserAdapter.convert(event.detail);
+        console.log('✅ [DEBUG] Estado cambiado a success, payload:', this.payload);
         this.updateUI();
       }
     });
