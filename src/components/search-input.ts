@@ -1,7 +1,7 @@
 export class SearchInput extends HTMLElement {
   private input!: HTMLInputElement;
-  private timer?: ReturnType<typeof setTimeout>;
-  private controller?: AbortController;
+  private button!: HTMLButtonElement;
+  private isLoading = false;
 
   constructor() {
     super();
@@ -13,6 +13,23 @@ export class SearchInput extends HTMLElement {
     this.addEvents();
   }
 
+  set loading(value: boolean) {
+    this.isLoading = value;
+
+    if (this.button) {
+      this.button.disabled = value;
+      this.button.textContent = value ? 'Searching...' : 'Search';
+    }
+
+    if (this.input) {
+      this.input.disabled = value;
+    }
+  }
+
+  get loading(): boolean {
+    return this.isLoading;
+  }
+
   render() {
     this.shadowRoot!.innerHTML = `
       <style>
@@ -22,50 +39,64 @@ export class SearchInput extends HTMLElement {
           padding: 0.5rem;
           width: 20rem;
         }
+        
+        .search-wrapper {
+          display: flex;
+          gap: 0.75rem;
+          align-items: center;
+          flex-wrap: wrap;
+        }
+
+        button {
+          border: none;
+          border-radius: 0.25rem;
+          padding: 0.55rem 1rem;
+          background: var(--color-accent-dark);
+          color: white;
+          cursor: pointer;
+        }
+
+        button:disabled {
+          opacity: 0.6;
+          cursor: not-allowed;
+        }
+        
       </style>
-      <input type="text" placeholder="Escribe un nombre de usuario" />
+
+      <div class="search-wrapper">
+        <input type="text" placeholder="Escribe un nombre de usuario" />
+        <button type="button">Search</button>
+      </div>
     `;
+
     this.input = this.shadowRoot!.querySelector('input')!;
+    this.button = this.shadowRoot!.querySelector('button')!;
+    this.loading = this.isLoading;
   }
 
   addEvents() {
-    this.input.addEventListener('input', (event: Event) => {
-      clearTimeout(this.timer);
-      this.timer = setTimeout(() => {
-        const userId = this.input.value.trim();
-        if (!userId) return;
-        this.fetchUser(userId);
-      }, 500);
+    this.button.addEventListener('click', () => {
+      this.emitSearch();
+    });
+
+    this.input.addEventListener('keydown', (event: KeyboardEvent) => {
+      if (event.key === 'Enter') {
+        this.emitSearch();
+      }
     });
   }
 
-  fetchUser(userId: string) {
-    this.controller?.abort();
-    this.controller = new AbortController();
+  private emitSearch() {
+    const userId = this.input.value.trim();
+    if (!userId || this.isLoading) return;
+
     this.dispatchEvent(
-      new CustomEvent('loading', { detail: true, bubbles: true })
+      new CustomEvent('search', {
+        detail: { username: userId },
+        bubbles: true,
+        composed: true,
+      }),
     );
-    fetch(`https://api.github.com/users/${userId}`, { signal: this.controller.signal })
-      .then((res) => {
-        if (!res.ok) throw new Error('Usuario no encontrado');
-        return res.json();
-      })
-      .then((detail) => {
-        this.dispatchEvent(
-          new CustomEvent('user-info', { detail, bubbles: true })
-        );
-      })
-      .catch((err: Error) => {
-        if (err.name === 'AbortError') return;
-        this.dispatchEvent(
-          new CustomEvent('error', { detail: err.message, bubbles: true })
-        );
-      })
-      .finally(() => {
-        this.dispatchEvent(
-          new CustomEvent('loading', { detail: false, bubbles: true })
-        );
-      });
   }
 
 }
