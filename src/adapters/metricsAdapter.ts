@@ -12,23 +12,23 @@ export interface MetricsResponse {
 }
 
 function getPopularityLabel(totalStars: number): string {
-    if (totalStars >= 100) return 'High popularity';
-    if (totalStars >= 10) return 'Medium popularity';
-    return 'Low popularity';
+    if (totalStars >= 100) return 'Alta popularidad';
+    if (totalStars >= 10) return 'Popularidad media';
+    return 'Baja popularidad';
 }
 
 function getBalanceLabel(ratio: number | null): string {
-    if (ratio === null) return 'No public repositories yet';
-    if (ratio < 1) return 'More published work than followers';
-    if (ratio <= 3) return 'Balanced followers and public work';
-    return 'Strong audience compared to published work';
+    if (ratio === null) return 'Sin repositorios públicos aún';
+    if (ratio < 1) return 'Más trabajo publicado que seguidores';
+    if (ratio <= 3) return 'Equilibrio entre seguidores y trabajo público';
+    return 'Audiencia sólida en comparación con el trabajo publicado';
 }
 
 function getActivityLabel(daysSinceLastActivity: number | null): string {
-    if (daysSinceLastActivity === null) return 'No recent public activity found';
-    if (daysSinceLastActivity <= 30) return 'Recently active';
-    if (daysSinceLastActivity <= 90) return 'Moderately recent activity';
-    return 'Low recent activity';
+    if (daysSinceLastActivity === null) return 'No se encontró actividad pública reciente';
+    if (daysSinceLastActivity <= 30) return 'Activo recientemente';
+    if (daysSinceLastActivity <= 90) return 'Actividad moderadamente reciente';
+    return 'Baja actividad reciente';
 }
 
 export class MetricsAdapter {

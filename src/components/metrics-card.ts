@@ -95,7 +95,7 @@ export class MetricsCard extends HTMLElement {
 
         <div class="metrics-grid">
           <section class="metric-box">
-            <span class="metric-label">Popularity</span>
+            <span class="metric-label">Popularidad</span>
             <strong class="metric-value">${this.formatNumber(this.metrics.totalStars)}</strong>
             <span class="metric-detail">${this.metrics.popularityLabel}</span>
             <small>Total de estrellas en los repositorios públicos</small>
@@ -113,7 +113,7 @@ export class MetricsCard extends HTMLElement {
             <strong class="metric-value">
               ${this.metrics.lastPushDaysAgo === null
                 ? 'N/A'
-                : `${this.metrics.lastPushDaysAgo} days`
+                : `${this.metrics.lastPushDaysAgo} días`
             }
             </strong>
             <span class="metric-detail">${this.metrics.activityLabel}</span>
