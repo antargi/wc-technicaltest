@@ -2,29 +2,52 @@ import './cards-container';
 import './user-card';
 import './error-card';
 import './loading-spinner';
-import { SearchInput } from './search-input';
+import './search-input';
+import './metrics-card';
+
 import { UserAdapter } from '../adapters/userAdapter';
-import type { ErrorCard } from './error-card';
+import { MetricsAdapter } from '../adapters/metricsAdapter';
+import { fetchMetrics, fetchProfile } from '../services/github.service';
+
+import type { SearchInput } from './search-input';
 import type { UserCard } from './user-card';
+import type { MetricsCard } from './metrics-card';
+import type { User, Metrics } from '../types/types';
 
 type ViewState = 'idle' | 'loading' | 'error' | 'success';
 
 interface DashboardData {
-  profile: any | null;
+  profile: User | null;
+  metrics: Metrics | null;
   error: string | null;
 }
 
 export class DashboardView extends HTMLElement {
   private state: ViewState = 'idle';
+  private controller: AbortController | null = null;
 
   private data: DashboardData = {
     profile: null,
+    metrics: null,
     error: null,
+  };
+
+  private readonly handleSearchEvent = (event: Event) => {
+    if (!(event instanceof CustomEvent)) return;
+
+    const { username } = event.detail as { username: string };
+    void this.handleSearch(username);
   };
 
   constructor() {
     super();
     this.attachShadow({ mode: 'open' });
+  }
+
+  disconnectedCallback() {
+    const finder = this.shadowRoot?.querySelector<SearchInput>('#finder');
+    finder?.removeEventListener('search', this.handleSearchEvent);
+    this.controller?.abort();
   }
 
   connectedCallback() {
@@ -41,15 +64,41 @@ export class DashboardView extends HTMLElement {
           align-items: center;
           gap: 1.5rem;
           padding: 1.5rem;
+          width: 100%;
+          box-sizing: border-box;
         }
 
-        .empty-message {
-          color: white;
-          opacity: 0.8;
+        .intro {
           text-align: center;
-        } 
+          color: white;
+        }
 
+        .intro h1 {
+          margin: 0;
+          font-size: 2rem;
+        }
+
+        .intro p {
+          margin: 0.5rem 0 0;
+          opacity: 0.85;
+        }
+
+        .cards-grid {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 1.5rem;
+          width: 100%;
+          max-width: 1100px;
+          align-items: stretch;
+        }
+
+        @media (max-width: 860px) {
+          .cards-grid {
+            grid-template-columns: 1fr;
+          }
+        }
       </style>
+
       <div class="content">
         <search-input id="finder"></search-input>
         <cards-container id="cardsContainer"></cards-container>
@@ -59,7 +108,14 @@ export class DashboardView extends HTMLElement {
     this.updateUI();
   }
 
-  updateUI() {
+  private addEvents() {
+    const finder = this.shadowRoot!.querySelector<SearchInput>('#finder');
+    if (!finder) return;
+
+    finder.addEventListener('search', this.handleSearchEvent);
+  }
+
+  private updateUI() {
     const container = this.shadowRoot!.querySelector('#cardsContainer')!;
     const finder = this.shadowRoot!.querySelector<SearchInput>('#finder');
 
@@ -69,82 +125,101 @@ export class DashboardView extends HTMLElement {
 
     container.innerHTML = '';
     if (this.state === 'idle') {
-      container.innerHTML = `
-        <p class="empty-message">
-          Search for a GitHub user to see profile details.
-        </p>
-      `;
+      const metricsCard = document.createElement('metrics-card') as MetricsCard;
+      metricsCard.status = 'empty';
+      container.appendChild(metricsCard);
       return;
     }
 
     if (this.state === 'loading') {
-      container.innerHTML = `<loading-spinner></loading-spinner>`;
+      const metricsCard = document.createElement('metrics-card') as MetricsCard;
+      metricsCard.status = 'loading';
+      container.appendChild(metricsCard);
       return;
     }
 
     if (this.state === 'error') {
-      const errorCard = document.createElement('error-card') as ErrorCard;
-      errorCard.error = this.data.error ?? 'Unexpected error';
-      container.appendChild(errorCard);
+      const metricsCard = document.createElement('metrics-card') as MetricsCard;
+      metricsCard.status = 'error';
+      metricsCard.error = this.data.error ?? 'Unexpected error';
+      container.appendChild(metricsCard);
       return;
     }
 
-    if (this.state === 'success') {
+    if (this.state === 'success' && this.data.profile && this.data.metrics) {
+      const grid = document.createElement('div');
+      grid.className = 'cards-grid';
+
       const userCard = document.createElement('user-card') as UserCard;
       userCard.data = this.data.profile;
-      container.appendChild(userCard);
+
+      const metricsCard = document.createElement('metrics-card') as MetricsCard;
+      metricsCard.status = 'success';
+      metricsCard.data = this.data.metrics;
+
+      grid.appendChild(userCard);
+      grid.appendChild(metricsCard);
+      container.appendChild(grid);
     }
   }
 
-  addEvents() {
-    const finder = this.shadowRoot!.querySelector<SearchInput>('#finder');
-    if (!finder) return;
-
-    finder.addEventListener('search', (event: Event) => {
-      if (event instanceof CustomEvent) {
-        const { username } = event.detail as { username: string };
-        void this.handleSearch(username);
-      }
-    });
-  }
-
   private async handleSearch(username: string): Promise<void> {
+    this.controller?.abort();
+
+    const controller = new AbortController();
+    this.controller = controller;
+
     this.state = 'loading';
     this.data = {
       profile: null,
+      metrics: null,
       error: null,
     };
-
     this.updateUI();
 
     try {
-      const response = await fetch(`http://localhost:3000/profiles/${username}`);
+      const [rawProfile, rawMetrics] = await Promise.all([
+        fetchProfile(username, controller.signal),
+        fetchMetrics(username, controller.signal),
+      ]);
 
-      if (!response.ok) {
-        throw new Error('User not found');
+      if (controller.signal.aborted) {
+        return;
       }
-
-      const rawProfile = await response.json();
 
       this.state = 'success';
       this.data = {
         profile: UserAdapter.convert(rawProfile),
+        metrics: MetricsAdapter.convert(rawMetrics),
         error: null,
       };
+
       this.updateUI();
     } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        return;
+      }
+
       const message =
         error instanceof Error ? error.message : 'Unexpected error';
 
       this.state = 'error';
       this.data = {
         profile: null,
+        metrics: null,
         error: message,
       };
+
       this.updateUI();
+
+      const finder = this.shadowRoot?.querySelector<SearchInput>('#finder');
+      finder?.focusInput();
+    } finally {
+      if (this.controller === controller) {
+        this.controller = null;
+      }
     }
   }
-
 }
 
 if (!customElements.get('dashboard-view')) {

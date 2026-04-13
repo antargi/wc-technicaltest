@@ -1,6 +1,6 @@
 import type { User } from '../types/types';
 
-interface ProfileResponse {
+export interface ProfileResponse {
   username: string;
   fullName: string | null;
   avatarUrl: string;
@@ -13,10 +13,12 @@ interface ProfileResponse {
 export class UserAdapter {
   static convert(user: ProfileResponse): User {
     return {
+      username: user.username,
       avatarUrl: user.avatarUrl,
       bio: user.bio,
       name: user.fullName,
       publicRepos: user.publicRepos,
+      followers: user.followers,
       htmlUrl: user.profileUrl,
     };
   }
