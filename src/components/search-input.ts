@@ -1,7 +1,8 @@
 export class SearchInput extends HTMLElement {
   private input!: HTMLInputElement;
-  private timer?: ReturnType<typeof setTimeout>;
-  private controller?: AbortController;
+  private button!: HTMLButtonElement;
+  private isLoading = false;
+  private wrapper!: HTMLDivElement;
 
   constructor() {
     super();
@@ -11,63 +12,176 @@ export class SearchInput extends HTMLElement {
   connectedCallback() {
     this.render();
     this.addEvents();
+    this.updateLoadingState();
   }
+
+  set loading(value: boolean) {
+    this.isLoading = value;
+    this.updateLoadingState();
+  }
+  get loading(): boolean {
+    return this.isLoading;
+  }
+  public focusInput(): void {
+    this.input?.focus();
+  }
+
+  private updateLoadingState() {
+    if (this.wrapper) {
+      this.wrapper.setAttribute('aria-busy', String(this.isLoading));
+    }
+
+    if (this.button) {
+      this.button.disabled = this.isLoading;
+      this.button.textContent = this.isLoading ? 'Searching...' : 'Search';
+    }
+
+    if (this.input) {
+      this.input.disabled = this.isLoading;;
+    }
+  }
+
 
   render() {
     this.shadowRoot!.innerHTML = `
       <style>
+        :host {
+          display: block;
+          width: 100%;
+        }
+
+        .search-wrapper {
+          display: flex;
+          gap: 0.75rem;
+          align-items: end;
+          justify-content: center;
+          flex-wrap: wrap;
+          width: 100%;
+        }
+
+        .field-group {
+          display: flex;
+          flex-direction: column;
+          gap: 0.4rem;
+          min-width: 18rem;
+          flex: 1;
+          max-width: 42rem;
+        }
+
+        label {
+          color: white;
+          font-size: 0.95rem;
+          font-weight: 600;
+        }
+
         input {
           border: 2px solid var(--color-accent-dark);
-          border-radius: 0.25rem;
-          padding: 0.5rem;
-          width: 20rem;
+          border-radius: 0.5rem;
+          padding: 0.85rem 1rem;
+          width: 100%;
+          font-size: 1rem;
+          outline: none;
+          box-sizing: border-box;
+        }
+
+        input:focus {
+          box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.25);
+        }
+
+        button {
+          border: none;
+          border-radius: 0.5rem;
+          padding: 0.9rem 1.2rem;
+          background: var(--color-accent-dark);
+          color: white;
+          cursor: pointer;
+          font-size: 1rem;
+          min-width: 8rem;
+          transition: opacity 0.2s ease;
+        }
+
+        button:hover:enabled {
+          opacity: 0.9;
+        }
+
+        button:focus {
+          outline: 3px solid rgba(255, 255, 255, 0.35);
+          outline-offset: 2px;
+        }
+
+        button:disabled {
+          opacity: 0.6;
+          cursor: not-allowed;
+        }
+
+        .help-text {
+          color: rgba(255, 255, 255, 0.75);
+          font-size: 0.85rem;
+        }
+
+        @media (max-width: 640px) {
+          .search-wrapper {
+            align-items: stretch;
+          }
+
+          .field-group {
+            min-width: 100%;
+            max-width: 100%;
+          }
+
+          button {
+            width: 100%;
+          }
         }
       </style>
-      <input type="text" placeholder="Escribe un nombre de usuario" />
+
+      <div class="search-wrapper" aria-busy="false">
+        <div class="field-group">
+          <input
+            id="github-username"
+            type="search"
+            placeholder="GitHub username"
+            autocomplete="off"
+            spellcheck="false"
+          />
+        </div>
+
+        <button type="button">Buscar</button>
+      </div>
     `;
+
+    this.wrapper = this.shadowRoot!.querySelector('.search-wrapper') as HTMLDivElement;
     this.input = this.shadowRoot!.querySelector('input')!;
+    this.button = this.shadowRoot!.querySelector('button')!;
   }
 
-  addEvents() {
-    this.input.addEventListener('input', (event: Event) => {
-      clearTimeout(this.timer);
-      this.timer = setTimeout(() => {
-        const userId = this.input.value.trim();
-        if (!userId) return;
-        this.fetchUser(userId);
-      }, 500);
+  private addEvents() {
+    this.button.addEventListener('click', () => {
+      this.emitSearch();
+    });
+
+    this.input.addEventListener('keydown', (event: KeyboardEvent) => {
+      if (event.key === 'Enter') {
+        this.emitSearch();
+      }
     });
   }
 
-  fetchUser(userId: string) {
-    this.controller?.abort();
-    this.controller = new AbortController();
+  private emitSearch() {
+    const userId = this.input.value.trim();
+    if (!userId || this.isLoading) return;
+
     this.dispatchEvent(
-      new CustomEvent('loading', { detail: true, bubbles: true })
+      new CustomEvent('search', {
+        detail: { username: userId },
+        bubbles: true,
+        composed: true,
+      }),
     );
-    fetch(`https://api.github.com/users/${userId}`, { signal: this.controller.signal })
-      .then((res) => {
-        if (!res.ok) throw new Error('Usuario no encontrado');
-        return res.json();
-      })
-      .then((detail) => {
-        this.dispatchEvent(
-          new CustomEvent('user-info', { detail, bubbles: true })
-        );
-      })
-      .catch((err: Error) => {
-        if (err.name === 'AbortError') return;
-        this.dispatchEvent(
-          new CustomEvent('error', { detail: err.message, bubbles: true })
-        );
-      })
-      .finally(() => {
-        this.dispatchEvent(
-          new CustomEvent('loading', { detail: false, bubbles: true })
-        );
-      });
   }
 
 }
 
-customElements.define('search-input', SearchInput);
+if (!customElements.get('search-input')) {
+  customElements.define('search-input', SearchInput);
+}
