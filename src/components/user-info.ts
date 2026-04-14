@@ -68,7 +68,7 @@ export class UserInfo extends HTMLElement {
         <img class="picture" src="${this.user.avatarUrl}" alt="${this.user.name || ''}">
         ${this.user.name ? `<span class="name">${this.user.name}</span>` : ''}
         ${this.user.bio ? `<div class="bio">${this.user.bio}</div>` : ''}
-        ${this.user.publicRepos ? `<span class="repos">Repos: ${this.user.publicRepos}</span>` : ''}
+        <span class="repos">@${this.user.username} · ${this.user.followers} seguidores · ${this.user.publicRepos} repos</span>
       </div>
     `;
   }
