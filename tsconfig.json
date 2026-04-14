@@ -21,6 +21,6 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true
   },
-  "include": ["src"],
-  "types": ["vite/client"]
+  "include": ["src", "vitest.config.ts"],
+  "exclude": ["src/**/*.spec.ts"]
 }

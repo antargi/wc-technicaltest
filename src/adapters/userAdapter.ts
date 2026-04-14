@@ -1,13 +1,15 @@
-import type { GithubUserApi, User } from '../types/types';
+import type { ProfileApiResponse, User } from '../types/types';
 
 export class UserAdapter {
-  static convert(user: GithubUserApi): User {
+  static convert(user: ProfileApiResponse): User {
     return {
-      avatarUrl: user.avatar_url,
+      username: user.username,
+      avatarUrl: user.avatarUrl,
       bio: user.bio,
       name: user.name,
-      publicRepos: user.public_repos,
-      htmlUrl: user.html_url,
+      publicRepos: user.publicRepos,
+      followers: user.followers,
+      htmlUrl: user.profileUrl,
     };
   }
 }
