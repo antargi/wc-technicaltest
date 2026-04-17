@@ -13,3 +13,14 @@ export interface User {
   publicRepos: number;
   htmlUrl: string;
 }
+
+export interface MetricsData {
+  totalStars: number;
+  followersToReposRatio: number;
+  lastPushDaysAgo: number | null;
+}
+
+export interface MetricsResponse {
+  username: string;
+  metrics: MetricsData;
+}
